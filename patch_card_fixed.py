@@ -5,7 +5,7 @@
  - logo comes from the APK file assets/janib_logo.png (the workflow adds it), loaded by com.opdbg.Card.avatar()
    and set on the avatar ImageView; if the asset is missing/unreadable the original code path runs unchanged
  - applies both when the card is drawn from cache (getMemberInfo) and when a server reply arrives (setViewData)
- - NEW tag, tap action and everything else stay as they are
+ - NEW tag is always shown (setNewVersionVis forced visible); tap action and everything else stay as they are
 
 Usage (from the repo root): python3 patch_card_fixed.py <decoded Settings dir>
 """
@@ -76,6 +76,13 @@ once('.method private setAvatar(Ljava/lang/String;Ljava/lang/String;Ljava/lang/S
      '    iget-object v1, p0, Lcom/oneplus/settings/ui/OPMemberPreference;->mIvAvatarBg:Lcom/oneplus/settings/ui/OPMemberImageView;\n\n'
      '    invoke-static {v0, v1}, Lcom/opdbg/Card;->avatar(Landroid/content/Context;Landroid/widget/ImageView;)Z\n\n'
      '    move-result v0\n\n    if-eqz v0, :opdbg_orig\n\n    return-void\n\n    :opdbg_orig\n')
+# 4) NEW tag: always visible
+once('.method private setNewVersionVis(Ljava/lang/String;)V\n    .locals 4\n',
+     '.method private setNewVersionVis(Ljava/lang/String;)V\n    .locals 4\n\n'
+     '    iget-object v0, p0, Lcom/oneplus/settings/ui/OPMemberPreference;->mTvNew:Landroid/widget/TextView;\n\n'
+     '    if-eqz v0, :opdbg_nonew\n\n    const/4 v1, 0x0\n\n'
+     '    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setVisibility(I)V\n\n'
+     '    :opdbg_nonew\n    return-void\n')
 f.write_text(s, encoding="utf-8")
 
 CARD = '''.class public Lcom/opdbg/Card;
