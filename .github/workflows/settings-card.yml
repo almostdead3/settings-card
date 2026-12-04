@@ -1,7 +1,8 @@
 name: Settings fixed card (name + logo)
 
-# Takes Settings.apk from a release of this repo, shows a FIXED title/text/logo on the top account card
-# (patch_card_fixed.py), adds assets/janib_logo.png, replaces only the dex files + that one asset.
+# Takes Settings.apk from a release of this repo (or from a fallback direct link if the release/asset is not found),
+# shows a FIXED title/text/logo on the top account card (patch_card_fixed.py), adds assets/janib_logo.png,
+# replaces only the dex files + that one asset.
 # Repo root needs: card.txt (line 1 = title, line 2 = text), janib_logo.png, patch_card_fixed.py, make_avatar.py,
 # patch_india.py (India card path, as in your ROM script) and fix_google_tile.py (Google tile card layout).
 
@@ -16,6 +17,10 @@ on:
         description: "APK file name inside the release"
         required: true
         default: "Settings.apk"
+      url:
+        description: "Fallback direct link to Settings.apk (used if the release or asset is not found)"
+        required: false
+        default: ""
       patch:
         description: "Patch scripts, in order, space separated"
         required: true
@@ -39,15 +44,36 @@ jobs:
           curl -fsSL -o apktool.jar \
             https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
 
-      - name: Download Settings.apk from the release
+      - name: Download Settings.apk (release first, then fallback link)
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+          URL: ${{ inputs.url }}
         run: |
-          if [ -n "${{ inputs.tag }}" ]; then
-            gh release download "${{ inputs.tag }}" -p "${{ inputs.asset }}" -O original.apk
+          rm -f original.apk
+          ok=0
+
+          # 1) try the release section
+          if [ -n "$TAG" ]; then
+            gh release download "$TAG" -p "$ASSET" -O original.apk && ok=1 || true
           else
-            gh release download -p "${{ inputs.asset }}" -O original.apk
+            gh release download -p "$ASSET" -O original.apk && ok=1 || true
           fi
+
+          # 2) fallback: direct link
+          if [ "$ok" -ne 1 ] || [ ! -s original.apk ]; then
+            echo "Release/asset not found, trying fallback link"
+            if [ -z "$URL" ]; then
+              echo "No fallback url given. Fill the 'url' input or add $ASSET to a release."
+              exit 1
+            fi
+            curl -fL --retry 3 -o original.apk "$URL"
+          fi
+
+          # 3) sanity check: must be a real zip/apk
+          unzip -tq original.apk >/dev/null || { echo "Downloaded file is not a valid APK/zip"; exit 1; }
+
           ls -l original.apk
           unzip -l original.apk | grep -E "classes[0-9]*\.dex|assets/janib" || true
 
